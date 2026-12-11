@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard | {{ camp_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <span class="badge badge-teal">Administrator Control Panel</span>
+        <h1>Health Camp Operations Dashboard</h1>
+        <p class="text-muted">Manage department queues, call next patients, update doctor availability, and export reports.</p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('patient_records') }}" class="btn btn-outline btn-sm">All Patient Records</a>
+        <a href="{{ url_for('admin_export_csv', date=today_date) }}" class="btn btn-secondary btn-sm">Download Today's CSV</a>
+    </div>
+</div>
+
+<section class="kpi-grid">
+    <div class="card kpi-card">
+        <small>Registered Today</small>
+        <strong>{{ metrics.total_registered }}</strong>
+        <span class="text-muted">All-time: {{ metrics.all_registered }}</span>
+    </div>
+    <div class="card kpi-card kpi-amber">
+        <small>Currently Waiting</small>
+        <strong>{{ metrics.total_waiting }}</strong>
+        <span class="text-muted">Across 5 departments</span>
+    </div>
+    <div class="card kpi-card kpi-blue">
+        <small>Currently Serving</small>
+        <strong>{{ metrics.total_serving }}</strong>
+        <span class="text-muted">Active consultations</span>
+    </div>
+    <div class="card kpi-card kpi-green">
+        <small>Completed Today</small>
+        <strong>{{ metrics.total_completed }}</strong>
+        <span class="text-muted">All-time: {{ metrics.all_completed }}</span>
+    </div>
+    <div class="card kpi-card">
+        <small>Patient Rating</small>
+        <strong>{{ metrics.avg_rating }} / 5</strong>
+        <span class="text-muted">{{ metrics.feedback_count }} feedback entries</span>
+    </div>
+</section>
+
+<section class="section-block">
+    <div class="section-header">
+        <h2>Department Queue Controls ("Call Next Patient")</h2>
+        <a href="{{ url_for('admin_department_queue') }}" class="btn btn-outline btn-sm">Open Detailed Dept Queues</a>
+    </div>
+
+    <div class="admin-dept-grid">
+        {% for dept in queue_summary %}
+        <article class="card admin-dept-card">
+            <div class="live-card-head">
+                <div>
+                    <span class="dept-code">{{ dept.code }}</span>
+                    <h3>{{ dept.name }}</h3>
+                    <small class="text-muted">{{ dept.room_number }}</small>
+                </div>
+                <span class="status-pill status-doc-{{ dept.doctor_availability|lower|replace(' ', '-') }}">
+                    {{ dept.doctor_availability }}
+                </span>
+            </div>
+
+            <div class="dept-queue-strip">
+                <div>
+                    <small>Serving</small>
+                    <strong class="token-highlight">{{ dept.currently_serving or '---' }}</strong>
+                </div>
+                <div>
+                    <small>Waiting</small>
+                    <strong>{{ dept.waiting_count }}</strong>
+                </div>
+                <div>
+                    <small>Completed</small>
+                    <strong>{{ dept.completed_count }}</strong>
+                </div>
+            </div>
+
+            <form action="{{ url_for('admin_call_next', dept_id=dept.id) }}" method="POST" class="call-next-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-primary full-btn">
+                    Call Next Patient &rarr;
+                </button>
+            </form>
+
+            <form action="{{ url_for('admin_update_doctor', dept_id=dept.id) }}" method="POST" class="doctor-mini-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="text" name="doctor_name" value="{{ dept.doctor_name }}" placeholder="Doctor Name" maxlength="80" required>
+                <div class="doctor-mini-row">
+                    <select name="doctor_availability">
+                        {% for av in ['Available', 'On Break', 'Unavailable'] %}
+                            <option value="{{ av }}" {% if dept.doctor_availability == av %}selected{% endif %}>{{ av }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-outline btn-sm">Save</button>
+                </div>
+            </form>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section-block two-col-equal">
+    <div class="card">
+        <h3>Daily Department Statistics</h3>
+        <div class="stats-bars">
+            {% for dept in queue_summary %}
+                {% set pct = ((dept.completed_count / dept.total_count) * 100)|round|int if dept.total_count > 0 else 0 %}
+                <div class="bar-row">
+                    <div class="bar-label">
+                        <strong>{{ dept.name }}</strong>
+                        <span>{{ dept.completed_count }}/{{ dept.total_count }} done ({{ pct }}%)</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill" style="width: {{ pct }}%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Simulated SMS Notification Log</h3>
+        {% if metrics.recent_sms %}
+            <ul class="log-list">
+                {% for sms in metrics.recent_sms %}
+                    <li>
+                        <div class="log-top">
+                            <strong>Token {{ sms.token_number }}</strong>
+                            <span class="badge badge-teal">{{ sms.status }}</span>
+                        </div>
+                        <p>{{ sms.message }}</p>
+                        <small class="text-muted">{{ sms.sent_at }}</small>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-muted">SMS logs will appear automatically as patients register or get called.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="section-block">
+    <div class="card">
+        <h3>Recent Patient Feedback</h3>
+        {% if metrics.recent_feedback %}
+            <div class="feedback-grid">
+                {% for fb in metrics.recent_feedback %}
+                    <div class="feedback-item">
+                        <div class="log-top">
+                            <strong>{{ fb.token_number }} &bull; {{ fb.department_name }}</strong>
+                            <span class="rating-pill">{{ fb.rating }} / 5 &#9733;</span>
+                        </div>
+                        <p>{{ fb.comments or 'No written comments provided.' }}</p>
+                        <small class="text-muted">{{ fb.created_at }}</small>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted">No feedback submitted yet.</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Token Status | {{ camp_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <span class="badge badge-teal">Token Generation &amp; Tracking</span>
+        <h1>Token Slip &amp; Waiting Status</h1>
+        <p class="text-muted">Enter your token number (e.g., GM-001) to view live position and estimated wait time.</p>
+    </div>
+    <a href="{{ url_for('register') }}" class="btn btn-primary">+ Register New Patient</a>
+</div>
+
+<section class="card search-bar-card">
+    <form action="{{ url_for('token_page') }}" method="GET" class="token-search-form">
+        <input
+            type="text"
+            name="token"
+            value="{{ query_token }}"
+            placeholder="Enter Token Number (e.g., GM-001)"
+            maxlength="20"
+            required
+        >
+        <button type="submit" class="btn btn-primary">Check Token Status</button>
+    </form>
+</section>
+
+{% if token_info %}
+<div class="two-col-layout token-layout" data-live-token="{{ token_info.token_number }}">
+    <section class="card token-slip-card printable-area">
+        <div class="token-slip-header">
+            <div>
+                <small class="text-muted">{{ camp_name }}</small>
+                <h2>Consultation Token Slip</h2>
+            </div>
+            <span class="status-pill status-{{ token_info.queue_status|lower }}" id="tokenStatusBadge">
+                {{ token_info.queue_status }}
+            </span>
+        </div>
+
+        <div class="token-hero-box">
+            <div class="token-number-display" id="tokenNumberDisplay">{{ token_info.token_number }}</div>
+            <div class="token-dept-label">{{ token_info.department_name }} ({{ token_info.room_number }})</div>
+        </div>
+
+        <div class="token-details-grid">
+            <div>
+                <small>Patient Name</small>
+                <strong>
+                    {% if show_private_details %}
+                        {{ token_info.patient_name }} ({{ token_info.age }} yrs, {{ token_info.gender }})
+                    {% else %}
+                        {{ token_info.masked_name }}
+                    {% endif %}
+                </strong>
+            </div>
+            <div>
+                <small>Assigned Doctor</small>
+                <strong>{{ token_info.doctor_name }}</strong>
+            </div>
+            <div>
+                <small>Doctor Status</small>
+                <strong id="tokenDocAvail">{{ token_info.doctor_availability }}</strong>
+            </div>
+            <div>
+                <small>Registered At</small>
+                <strong>{{ token_info.registration_date }} &bull; {{ token_info.registration_time }}</strong>
+            </div>
+            <div>
+                <small>Currently Serving</small>
+                <strong class="token-highlight" id="tokenCurrentlyServing">{{ token_info.currently_serving_token or 'None yet' }}</strong>
+            </div>
+            <div>
+                <small>Patients Ahead</small>
+                <strong id="tokenPatientsAhead">{{ token_info.patients_ahead }}</strong>
+            </div>
+            <div>
+                <small>Estimated Wait Time</small>
+                <strong id="tokenEstWait">{{ token_info.estimated_wait_minutes }} mins</strong>
+            </div>
+            {% if show_private_details and token_info.phone %}
+            <div>
+                <small>SMS Alert Number</small>
+                <strong>{{ token_info.phone }}</strong>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="progress-steps">
+            <div class="p-step {% if token_info.queue_status in ('Waiting', 'Serving', 'Completed') %}done{% endif %}">Waiting</div>
+            <div class="p-step {% if token_info.queue_status in ('Serving', 'Completed') %}done{% endif %} {% if token_info.queue_status == 'Serving' %}current{% endif %}">Serving</div>
+            <div class="p-step {% if token_info.queue_status == 'Completed' %}done{% endif %}">Completed</div>
+        </div>
+
+        <div class="token-qr-row">
+            <div class="qr-render" data-qr-text="{{ url_for('token_page', token_number=token_info.token_number, _external=True) }}" data-qr-size="110"></div>
+            <div>
+                <strong>Scan to Track Live Status</strong>
+                <p class="text-muted">Auto-refreshes every 5 seconds. Please stay near {{ token_info.room_number }} when 1&ndash;2 patients remain ahead.</p>
+                <div class="no-print" style="margin-top: 0.75rem;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">Print Token Slip</button>
+                    <a href="{{ url_for('live_queue') }}" class="btn btn-secondary btn-sm">Open Live Board</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <aside class="side-column no-print">
+        <div class="card">
+            <h3>Share Camp Feedback</h3>
+            <p class="text-muted">Help us improve this community health camp after your consultation.</p>
+            <form action="{{ url_for('submit_feedback') }}" method="POST" class="stack-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="token_number" value="{{ token_info.token_number }}">
+
+                <div class="form-group">
+                    <label for="rating">Experience Rating</label>
+                    <select name="rating" id="rating" required>
+                        <option value="5">5 - Excellent</option>
+                        <option value="4">4 - Good</option>
+                        <option value="3">3 - Average</option>
+                        <option value="2">2 - Needs Improvement</option>
+                        <option value="1">1 - Poor</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="comments">Comments (Optional)</label>
+                    <textarea name="comments" id="comments" rows="3" maxlength="400" placeholder="Share your experience..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm">Submit Feedback</button>
+            </form>
+        </div>
+    </aside>
+</div>
+{% elif not query_token %}
+<section class="card empty-state-card">
+    <h3>Lookup Any Today's Token</h3>
+    <p class="text-muted">
+        Enter a token such as <strong>GM-001</strong> or <strong>DN-002</strong> above to check waiting status,
+        or <a href="{{ url_for('register') }}">register a new patient</a> to generate one.
+    </p>
+</section>
+{% endif %}
+{% endblock %}

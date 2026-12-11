@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Home | {{ camp_name }}{% endblock %}
+
+{% block content %}
+<section class="hero-card">
+    <div class="hero-content">
+        <span class="badge badge-teal">Live Health Camp Queue System</span>
+        <h1>Fast, Paperless Patient Registration &amp; Queue Tracking</h1>
+        <p class="hero-subtitle">
+            Register in seconds, receive an instant department token, and monitor live consultation status
+            without overcrowding or manual paperwork.
+        </p>
+        <div class="hero-actions">
+            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Register &amp; Get Token</a>
+            <a href="{{ url_for('live_queue') }}" class="btn btn-secondary btn-lg">View Live Queue Board</a>
+            <a href="{{ url_for('token_page') }}" class="btn btn-outline btn-lg">Check My Token</a>
+        </div>
+
+        <div class="hero-stats">
+            <div class="mini-stat">
+                <strong>{{ metrics.total_registered }}</strong>
+                <span>Registered Today</span>
+            </div>
+            <div class="mini-stat">
+                <strong>{{ metrics.total_waiting }}</strong>
+                <span>Currently Waiting</span>
+            </div>
+            <div class="mini-stat">
+                <strong>{{ metrics.total_completed }}</strong>
+                <span>Consultations Done</span>
+            </div>
+            <div class="mini-stat">
+                <strong>5</strong>
+                <span>Active Departments</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="hero-qr-panel">
+        <div class="qr-box">
+            <p class="qr-label">Scan for Self-Registration</p>
+            <div class="qr-render" data-qr-text="{{ url_for('register', _external=True) }}" data-qr-size="150"></div>
+            <small class="qr-hint">Open on patient smartphone to register directly</small>
+        </div>
+    </div>
+</section>
+
+<section class="section-block">
+    <div class="section-header">
+        <div>
+            <h2>Medical Departments &amp; Live Status</h2>
+            <p class="text-muted">Select any department below to register immediately or inspect its queue.</p>
+        </div>
+        <a href="{{ url_for('live_queue') }}" class="btn btn-outline btn-sm">Open Full Display Board &rarr;</a>
+    </div>
+
+    <div class="dept-grid">
+        {% for dept in queue_summary %}
+        <article class="card dept-card">
+            <div class="dept-card-top">
+                <span class="dept-code">{{ dept.code }}</span>
+                <span class="status-pill status-doc-{{ dept.doctor_availability|lower|replace(' ', '-') }}">
+                    {{ dept.doctor_availability }}
+                </span>
+            </div>
+            <h3>{{ dept.name }}</h3>
+            <p class="dept-desc">{{ dept.description }}</p>
+
+            <div class="dept-meta">
+                <div><strong>Doctor:</strong> {{ dept.doctor_name }}</div>
+                <div><strong>Location:</strong> {{ dept.room_number }}</div>
+            </div>
+
+            <div class="dept-queue-strip">
+                <div>
+                    <small>Now Serving</small>
+                    <strong class="token-highlight">{{ dept.currently_serving or '---' }}</strong>
+                </div>
+                <div>
+                    <small>Waiting</small>
+                    <strong>{{ dept.waiting_count }}</strong>
+                </div>
+                <div>
+                    <small>Est. Wait</small>
+                    <strong>{{ dept.estimated_wait_minutes }}m</strong>
+                </div>
+            </div>
+
+            <div class="card-actions">
+                <a href="{{ url_for('register', dept=dept.slug) }}" class="btn btn-primary btn-sm">Get Token</a>
+                <a href="{{ url_for('department_queue_public', slug=dept.slug) }}" class="btn btn-outline btn-sm">View Queue</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section-block">
+    <div class="section-header">
+        <h2>How the Digital Queue Works</h2>
+    </div>
+    <div class="steps-grid">
+        <div class="card step-card">
+            <span class="step-num">1</span>
+            <h3>Register Details</h3>
+            <p>Enter patient name, age, contact number, and choose the required medical department.</p>
+        </div>
+        <div class="card step-card">
+            <span class="step-num">2</span>
+            <h3>Receive Unique Token</h3>
+            <p>A unique department-wise token (e.g., GM-001, DN-001) and QR slip are generated instantly.</p>
+        </div>
+        <div class="card step-card">
+            <span class="step-num">3</span>
+            <h3>Track Live Queue</h3>
+            <p>Watch the waiting area display or check your token status online with estimated wait times.</p>
+        </div>
+        <div class="card step-card">
+            <span class="step-num">4</span>
+            <h3>Consultation</h3>
+            <p>Proceed to the assigned room when your token status changes to <strong>Serving</strong>.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

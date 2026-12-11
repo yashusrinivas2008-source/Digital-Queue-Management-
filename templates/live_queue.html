@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Live Queue Status | {{ camp_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <span class="badge badge-teal live-dot">Live Auto-Updating Board</span>
+        <h1>Live Department Queue Status</h1>
+        <p class="text-muted">
+            Public waiting room display. Patient personal details are hidden for privacy.
+            <span id="lastUpdatedLabel">Last synced just now</span>
+        </p>
+    </div>
+    <div class="header-actions">
+        <button type="button" id="manualRefreshBtn" class="btn btn-outline btn-sm">Refresh Now</button>
+        <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">+ Register Patient</a>
+    </div>
+</div>
+
+<section class="card search-bar-card">
+    <form action="{{ url_for('token_page') }}" method="GET" class="token-search-form">
+        <input type="text" name="token" placeholder="Quick lookup: Enter your Token Number (e.g., GM-001)" maxlength="20" required>
+        <button type="submit" class="btn btn-secondary">Find My Position</button>
+    </form>
+</section>
+
+<section class="live-board-grid" id="liveQueueBoard" data-api-url="{{ url_for('api_queue_status') }}">
+    {% for dept in queue_summary %}
+    <article class="card live-dept-card" data-dept-id="{{ dept.id }}">
+        <div class="live-card-head">
+            <div>
+                <span class="dept-code">{{ dept.code }}</span>
+                <h2>{{ dept.name }}</h2>
+                <small class="text-muted">{{ dept.room_number }} &bull; {{ dept.doctor_name }}</small>
+            </div>
+            <span class="status-pill status-doc-{{ dept.doctor_availability|lower|replace(' ', '-') }}">
+                {{ dept.doctor_availability }}
+            </span>
+        </div>
+
+        <div class="now-serving-banner">
+            <span>NOW SERVING</span>
+            <strong class="serving-token">{{ dept.currently_serving or '---' }}</strong>
+        </div>
+
+        <div class="live-metrics-row">
+            <div>
+                <small>Waiting</small>
+                <strong class="waiting-count">{{ dept.waiting_count }}</strong>
+            </div>
+            <div>
+                <small>Completed</small>
+                <strong class="completed-count">{{ dept.completed_count }}</strong>
+            </div>
+            <div>
+                <small>Est. Wait</small>
+                <strong class="est-wait">{{ dept.estimated_wait_minutes }} mins</strong>
+            </div>
+        </div>
+
+        <div class="upcoming-box">
+            <small>Next in Queue:</small>
+            <div class="token-chips next-waiting-list">
+                {% if dept.next_waiting %}
+                    {% for tok in dept.next_waiting %}
+                        <span class="token-chip">{{ tok }}</span>
+                    {% endfor %}
+                {% else %}
+                    <span class="text-muted">No patients waiting</span>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}

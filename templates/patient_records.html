@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Patient Records | {{ camp_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <span class="badge badge-teal">Admin &bull; Records</span>
+        <h1>Registered Patient Records</h1>
+        <p class="text-muted">Search patients, filter by department or queue status, and update consultation status.</p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+        <a href="{{ url_for('admin_export_csv', date=selected_date, department_id=dept_filter or '') }}" class="btn btn-secondary btn-sm">Export Filtered CSV</a>
+    </div>
+</div>
+
+<section class="card filter-card">
+    <form action="{{ url_for('patient_records') }}" method="GET" class="filter-form">
+        <div class="form-group">
+            <label for="q">Search (Token / Name / Phone)</label>
+            <input type="text" id="q" name="q" value="{{ search_query }}" placeholder="e.g., GM-001 or Aarav">
+        </div>
+        <div class="form-group">
+            <label for="date">Date</label>
+            <input type="date" id="date" name="date" value="{{ selected_date }}">
+        </div>
+        <div class="form-group">
+            <label for="department_id">Department</label>
+            <select id="department_id" name="department_id">
+                <option value="">All Departments</option>
+                {% for dept in departments %}
+                    <option value="{{ dept.id }}" {% if dept_filter == dept.id %}selected{% endif %}>{{ dept.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="status">Queue Status</label>
+            <select id="status" name="status">
+                <option value="">All Statuses</option>
+                {% for st in valid_statuses %}
+                    <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+            <a href="{{ url_for('patient_records') }}" class="btn btn-outline btn-sm">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="card table-card">
+    <div class="table-header-row">
+        <h3>Matching Records ({{ patients|length }})</h3>
+    </div>
+
+    {% if patients %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Token</th>
+                    <th>Patient Details</th>
+                    <th>Phone</th>
+                    <th>Department</th>
+                    <th>Registered</th>
+                    <th>Status</th>
+                    <th>Update Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in patients %}
+                <tr>
+                    <td><strong class="token-highlight">{{ p.token_number }}</strong></td>
+                    <td>
+                        <strong>{{ p.patient_name }}</strong><br>
+                        <small class="text-muted">{{ p.age }} yrs &bull; {{ p.gender }}</small>
+                        {% if p.symptoms %}
+                            <br><small class="text-muted">Note: {{ p.symptoms }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ p.phone }}</td>
+                    <td>
+                        {{ p.department_name }}<br>
+                        <small class="text-muted">{{ p.room_number }}</small>
+                    </td>
+                    <td>
+                        {{ p.registration_date }}<br>
+                        <small class="text-muted">{{ p.registration_time }}</small>
+                    </td>
+                    <td>
+                        <span class="status-pill status-{{ p.queue_status|lower }}">{{ p.queue_status }}</span>
+                    </td>
+                    <td>
+                        <form action="{{ url_for('admin_update_patient_status', patient_id=p.id) }}" method="POST" class="inline-status-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <select name="status" aria-label="Status for {{ p.token_number }}">
+                                {% for st in valid_statuses %}
+                                    <option value="{{ st }}" {% if p.queue_status == st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-outline btn-xs">Update</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state-inner">
+        <p class="text-muted">No patient records match the selected filters.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

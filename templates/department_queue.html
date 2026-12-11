@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Department Queue | {{ camp_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <span class="badge badge-teal">Department-Wise Queue</span>
+        <h1>{{ selected_dept.name if selected_dept else 'Departments' }} Queue</h1>
+        <p class="text-muted">
+            {% if admin_mode %}
+                Administrator queue view with instant Call Next and status controls.
+            {% else %}
+                Public department queue view. Personal patient names and phone numbers are hidden.
+            {% endif %}
+        </p>
+    </div>
+    <div class="header-actions">
+        {% if admin_mode %}
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline btn-sm">&larr; Dashboard</a>
+        {% endif %}
+        <a href="{{ url_for('register', dept=selected_dept.slug if selected_dept else '') }}" class="btn btn-primary btn-sm">+ Add Patient Here</a>
+    </div>
+</div>
+
+<nav class="dept-tabs" aria-label="Select Medical Department">
+    {% for dept in departments %}
+        {% set tab_url = url_for('admin_department_queue', slug=dept.slug) if admin_mode else url_for('department_queue_public', slug=dept.slug) %}
+        <a href="{{ tab_url }}" class="dept-tab {% if selected_dept and dept.id == selected_dept.id %}active{% endif %}">
+            <span>{{ dept.name }}</span>
+            <span class="tab-count">{{ dept.waiting_count }}</span>
+        </a>
+    {% endfor %}
+</nav>
+
+{% if selected_dept %}
+<section class="card dept-banner-card">
+    <div class="dept-banner-info">
+        <div>
+            <span class="dept-code">{{ selected_dept.code }}</span>
+            <h2>{{ selected_dept.name }} &mdash; {{ selected_dept.room_number }}</h2>
+            <p class="text-muted">
+                Doctor: <strong>{{ selected_dept.doctor_name }}</strong> &bull;
+                Availability: <span class="status-pill status-doc-{{ selected_dept.doctor_availability|lower|replace(' ', '-') }}">{{ selected_dept.doctor_availability }}</span>
+            </p>
+        </div>
+        <div class="banner-stats">
+            <div>
+                <small>Currently Serving</small>
+                <strong class="token-highlight">{{ selected_dept.currently_serving or '---' }}</strong>
+            </div>
+            <div>
+                <small>Waiting</small>
+                <strong>{{ selected_dept.waiting_count }}</strong>
+            </div>
+            <div>
+                <small>Completed</small>
+                <strong>{{ selected_dept.completed_count }}</strong>
+            </div>
+        </div>
+    </div>
+
+    {% if admin_mode %}
+    <div class="dept-banner-cta">
+        <form action="{{ url_for('admin_call_next', dept_id=selected_dept.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-primary">Call Next Patient &rarr;</button>
+        </form>
+    </div>
+    {% endif %}
+</section>
+
+<section class="card table-card">
+    <h3>Today's Queue Sequence ({{ patients_in_dept|length }})</h3>
+    {% if patients_in_dept %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Token</th>
+                    {% if admin_mode %}
+                        <th>Patient Name</th>
+                        <th>Phone</th>
+                    {% endif %}
+                    <th>Registered Time</th>
+                    <th>Called At</th>
+                    <th>Status</th>
+                    {% if admin_mode %}
+                        <th>Quick Actions</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in patients_in_dept %}
+                <tr class="{% if p.queue_status == 'Serving' %}row-serving{% endif %}">
+                    <td><strong class="token-highlight">{{ p.token_number }}</strong></td>
+                    {% if admin_mode %}
+                        <td>{{ p.patient_name }} ({{ p.age }}/{{ p.gender[0] }})</td>
+                        <td>{{ p.phone }}</td>
+                    {% endif %}
+                    <td>{{ p.registration_time }}</td>
+                    <td>{{ p.called_at or '-' }}</td>
+                    <td><span class="status-pill status-{{ p.queue_status|lower }}">{{ p.queue_status }}</span></td>
+                    {% if admin_mode %}
+                    <td>
+                        <div class="quick-btn-group">
+                            {% if p.queue_status != 'Serving' %}
+                            <form action="{{ url_for('admin_update_patient_status', patient_id=p.id) }}" method="POST" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="status" value="Serving">
+                                <button type="submit" class="btn btn-primary btn-xs">Serve</button>
+                            </form>
+                            {% endif %}
+                            {% if p.queue_status != 'Completed' %}
+                            <form action="{{ url_for('admin_update_patient_status', patient_id=p.id) }}" method="POST" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="status" value="Completed">
+                                <button type="submit" class="btn btn-secondary btn-xs">Complete</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state-inner">
+        <p class="text-muted">No patients have registered in {{ selected_dept.name }} today.</p>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+# Python & virtual environment
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# SQLite database & secret key
+instance/
+*.db
+*.sqlite
+*.sqlite3
+.secret_key
+
+# IDE & OS
+.vscode/
+.DS_Store
+Thumbs.db
